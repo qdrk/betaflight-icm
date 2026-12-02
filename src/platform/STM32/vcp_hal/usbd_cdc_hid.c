@@ -42,7 +42,28 @@
 #define USB_HID_CDC_CONFIG_DESC_SIZ  (USB_HID_CONFIG_DESC_SIZ - 9 + USB_CDC_CONFIG_DESC_SIZ + 8)
 
 #define HID_INTERFACE 0x0
+#ifdef FPVSIM_HIL
+#include "io/fpvsim_hil.h"
+#include "usbd_ioreq.h"
+#include <string.h>
+#define HID_POOLING_INTERVAL 1
+static uint8_t hilRequest[HIL_OUT_BYTES] __attribute__((aligned(4)));
+static uint8_t hilResponse[HIL_IN_BYTES] __attribute__((aligned(4)));
+static bool hilOutPending;
+// The EP0 transfer buffer remains valid until the host completes the read.
+static uint8_t hilControlResponse[HIL_IN_BYTES] __attribute__((aligned(4)));
+static uint8_t hilLatestResponse[HIL_IN_BYTES] = {HIL_VERSION};
+static volatile bool hilControlPending;
+static volatile bool hilExpectMix;
+
+static uint8_t hilSendControlResponse(USBD_HandleTypeDef *pdev)
+{
+    memcpy(hilControlResponse, hilLatestResponse, sizeof(hilControlResponse));
+    return USBD_CtlSendData(pdev, hilControlResponse, sizeof(hilControlResponse));
+}
+#else
 #define HID_POOLING_INTERVAL 0x0A // 10ms - 100Hz update rate
+#endif
 
 #define CDC_COM_INTERFACE 0x1
 
@@ -284,6 +305,14 @@ static uint8_t USBD_HID_CDC_DeInit(USBD_HandleTypeDef *pdev, uint8_t cfgidx)
     //DeInit CDC
     USBD_CDC.DeInit(pdev, cfgidx);
 
+#ifdef FPVSIM_HIL
+    hilUsbReset();
+    hilOutPending = false;
+    hilControlPending = false;
+    hilExpectMix = false;
+    memset(hilLatestResponse, 0, sizeof(hilLatestResponse));
+    hilLatestResponse[0] = HIL_VERSION;
+#endif
     //DeInit HID
     USBD_HID.DeInit(pdev, cfgidx);
 
@@ -292,6 +321,26 @@ static uint8_t USBD_HID_CDC_DeInit(USBD_HandleTypeDef *pdev, uint8_t cfgidx)
 
 static uint8_t USBD_HID_CDC_Setup(USBD_HandleTypeDef *pdev, USBD_SetupReqTypedef *req)
 {
+#ifdef FPVSIM_HIL
+    hilOutPending = false;
+    hilControlPending = false;
+    if (req->bmRequest == 0xa1 && req->wIndex == HID_INTERFACE && req->bRequest == HID_REQ_GET_REPORT
+        && req->wValue == 0x0300 && req->wLength >= sizeof(hilResponse)) {
+        if (hilExpectMix) {
+            hilControlPending = true;
+            return USBD_OK;
+        }
+        return hilSendControlResponse(pdev);
+    }
+    if (req->bmRequest == 0x21 && req->wIndex == HID_INTERFACE && req->bRequest == HID_REQ_SET_REPORT) {
+        if (req->wValue != 0x0200 || req->wLength != sizeof(hilRequest)) {
+            USBD_CtlError(pdev, req);
+            return USBD_FAIL;
+        }
+        hilOutPending = true;
+        return USBD_CtlPrepareRx(pdev, hilRequest, sizeof(hilRequest));
+    }
+#endif
     switch(req->bmRequest & USB_REQ_RECIPIENT_MASK) {
         case USB_REQ_RECIPIENT_INTERFACE:
             if (req->wIndex == HID_INTERFACE) {
@@ -314,6 +363,18 @@ static uint8_t USBD_HID_CDC_Setup(USBD_HandleTypeDef *pdev, USBD_SetupReqTypedef
 
 static uint8_t USBD_HID_CDC_EP0_RxReady  (USBD_HandleTypeDef *pdev)
 {
+#ifdef FPVSIM_HIL
+    if (hilOutPending) {
+        hilOutPending = false;
+        if (USBD_LL_GetRxDataSize(pdev, 0) != sizeof(hilRequest)) {
+            hilUsbReset();
+            return USBD_FAIL;
+        }
+        hilExpectMix = true;
+        hilUsbReceive(hilRequest);
+        return USBD_OK;
+    }
+#endif
     return (USBD_CDC.EP0_RxReady(pdev));
 }
 
@@ -348,6 +409,37 @@ uint8_t  *USBD_HID_CDC_GetDeviceQualifierDescriptor (uint16_t *length)
     *length = sizeof(USBD_HID_CDC_DeviceQualifierDesc);
     return USBD_HID_CDC_DeviceQualifierDesc;
 }
+
+#ifdef FPVSIM_HIL
+bool hilUsbSendMotors(uint16_t sequence, bool armed, const uint16_t motors[4])
+{
+    USBD_HID_HandleTypeDef *hid = USBD_Device.pHID_ClassData;
+    if (!hid || USBD_Device.dev_state != USBD_STATE_CONFIGURED) {
+        return false;
+    }
+    // Freeze one mix per sequence. EP0 and interrupt IN may complete in either order.
+    if (hilExpectMix) {
+        hilLatestResponse[0] = HIL_VERSION;
+        hilLatestResponse[1] = armed;
+        hilLatestResponse[2] = sequence;
+        hilLatestResponse[3] = sequence >> 8;
+        for (unsigned i = 0; i < 4; ++i) {
+            hilLatestResponse[4 + i * 2] = motors[i];
+            hilLatestResponse[5 + i * 2] = motors[i] >> 8;
+        }
+        hilExpectMix = false;
+        if (hilControlPending) {
+            hilControlPending = false;
+            hilSendControlResponse(&USBD_Device);
+        }
+    }
+    if (hid->state != HID_IDLE) {
+        return false;
+    }
+    memcpy(hilResponse, hilLatestResponse, sizeof(hilResponse));
+    return USBD_HID_SendReport(&USBD_Device, hilResponse, sizeof(hilResponse)) == USBD_OK;
+}
+#endif
 
 void sendReport(uint8_t *report, uint8_t len)
 {

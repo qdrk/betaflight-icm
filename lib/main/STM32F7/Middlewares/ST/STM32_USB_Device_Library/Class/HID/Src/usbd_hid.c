@@ -315,6 +315,11 @@ __ALIGN_BEGIN static uint8_t USBD_HID_DeviceQualifierDesc[USB_LEN_DEV_QUALIFIER_
   0x00,
 };
 
+#ifdef FPVSIM_HIL
+__ALIGN_BEGIN static uint8_t HID_MOUSE_ReportDesc[HID_MOUSE_REPORT_DESC_SIZE] __ALIGN_END = {
+    0x06, 0x31, 0xff, 0x09, 0x01, 0xa1, 0x01, 0x15, 0x00, 0x26, 0xff, 0x00, 0x75, 0x08, 0x09, 0x02, 0x95, 0x0c, 0x81, 0x02, 0x09, 0x03, 0x95, 0x0a, 0x91, 0x02, 0x09, 0x04, 0x95, 0x0c, 0xb1, 0x02, 0xc0
+};
+#else
 __ALIGN_BEGIN static uint8_t HID_MOUSE_ReportDesc[HID_MOUSE_REPORT_DESC_SIZE]  __ALIGN_END =
 {
         0x05, 0x01,                    // USAGE_PAGE (Generic Desktop)
@@ -346,6 +351,7 @@ __ALIGN_BEGIN static uint8_t HID_MOUSE_ReportDesc[HID_MOUSE_REPORT_DESC_SIZE]  _
         0xc0,                          //   END_COLLECTION
         0xc0                           /*     END_COLLECTION                 */
 };
+#endif
 
 /**
   * @}

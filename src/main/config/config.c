@@ -74,6 +74,9 @@
 #include "pg/displayport_profiles.h"
 #include "pg/gyrodev.h"
 #include "pg/motor.h"
+#ifdef FPVSIM_HIL
+#include "pg/usb.h"
+#endif
 #include "pg/pg.h"
 #include "pg/pg_ids.h"
 #include "pg/rx.h"
@@ -210,6 +213,13 @@ static void validateAndFixRatesSettings(void)
 
 static void validateAndFixConfig(void)
 {
+#ifdef FPVSIM_HIL
+    usbDevConfigMutable()->type = COMPOSITE;
+    motorConfigMutable()->dev.motorProtocol = MOTOR_PROTOCOL_DSHOT300;
+    motorConfigMutable()->dev.useDshotTelemetry = false;
+    motorConfigMutable()->dev.useDshotBitbang = DSHOT_BITBANG_OFF;
+    memset(motorConfigMutable()->dev.ioTags, 0, sizeof(motorConfigMutable()->dev.ioTags));
+#endif
 #if !defined(USE_QUAD_MIXER_ONLY)
     // Reset unsupported mixer mode to default.
     // This check will be gone when motor/servo mixers are loaded dynamically

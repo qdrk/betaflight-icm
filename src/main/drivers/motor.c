@@ -298,6 +298,12 @@ void motorNullDevInit(motorDevice_t *device);
 
 void motorDevInit(unsigned motorCount)
 {
+#ifdef FPVSIM_HIL
+    // No PWM, DShot, DMA, or motor GPIO initialization, including during boot.
+    UNUSED(motorCount);
+    motorNullDevInit(&motorDevice);
+    return;
+#endif
 #if defined(USE_PWM_OUTPUT) || defined(USE_DSHOT)
     const motorDevConfig_t *motorDevConfig = &motorConfig()->dev;
 #endif

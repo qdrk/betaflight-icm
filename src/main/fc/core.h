@@ -57,6 +57,12 @@ typedef enum {
     DISARM_REASON_SERIAL_COMMAND    = 8,
     DISARM_REASON_LANDING           = 9,
     DISARM_REASON_CRASHFLIP         = 10,
+    DISARM_REASON_LAUNCH_ABORT      = 11,
+#ifdef FPVSIM_HIL
+    DISARM_REASON_HIL_TIMEOUT       = 32,
+    DISARM_REASON_HIL_INACTIVE      = 33,
+    DISARM_REASON_HIL_USB_RESET     = 34,
+#endif
 #ifdef UNIT_TEST
     DISARM_REASON_SYSTEM            = 255,
 #endif

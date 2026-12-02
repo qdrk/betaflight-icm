@@ -43,6 +43,18 @@
 #include "target/common_post.h"
 #include "target/common_defaults_post.h"
 
+#ifdef FPVSIM_HIL
+#if !defined(STM32F7) || !defined(USE_USB_CDC_HID)
+#error FPVSIM_HIL requires the STM32F7 composite HID implementation
+#endif
+#undef USE_ESCSERIAL
+#undef USE_SERIAL_4WAY_BLHELI_INTERFACE
+#undef USE_ESC_SENSOR
+#undef USE_ESC_SENSOR_INFO
+#undef USE_ESC_SENSOR_TELEMETRY
+#undef USE_SERVOS
+#endif
+
 #if !defined(UNIT_TEST) && !ENABLE_SIMULATOR && !(USBD_DEBUG_LEVEL > 0)
 #ifdef ENABLE_STDIO_PREINCLUDE
 // Pre-include stdio.h so its declarations of sprintf/snprintf land before

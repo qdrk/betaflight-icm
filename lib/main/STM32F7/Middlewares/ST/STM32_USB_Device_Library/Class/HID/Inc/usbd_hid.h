@@ -42,11 +42,19 @@
   * @{
   */
 #define HID_EPIN_ADDR                 0x83U
+#ifdef FPVSIM_HIL
+#define HID_EPIN_SIZE 0x10U
+#else
 #define HID_EPIN_SIZE                 0x08U
+#endif
 
 #define USB_HID_CONFIG_DESC_SIZ       34U
 #define USB_HID_DESC_SIZ              9U
+#ifdef FPVSIM_HIL
+#define HID_MOUSE_REPORT_DESC_SIZE 33U
+#else
 #define HID_MOUSE_REPORT_DESC_SIZE    54U
+#endif
 
 #define HID_DESCRIPTOR_TYPE           0x21U
 #define HID_REPORT_DESC               0x22U
