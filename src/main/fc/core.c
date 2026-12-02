@@ -25,6 +25,9 @@
 #include <math.h>
 
 #include "platform.h"
+#ifdef FPVSIM_HIL
+#include "io/fpvsim_hil.h"
+#endif
 
 #include "blackbox/blackbox.h"
 #include "blackbox/blackbox_fielddefs.h"
@@ -356,6 +359,17 @@ static bool accNeedsCalibration(void)
 
 void updateArmingStatus(void)
 {
+#ifdef FPVSIM_HIL
+    const uint8_t hilBlock = hilArmingBlock(!IS_RC_MODE_ACTIVE(BOXARM));
+    if (hilBlock) {
+        setArmingDisabled(ARMING_DISABLED_HIL_LINK);
+        if (ARMING_FLAG(ARMED)) {
+            disarm((flightLogDisarmReason_e)hilBlock);
+        }
+    } else if (!IS_RC_MODE_ACTIVE(BOXARM)) {
+        unsetArmingDisabled(ARMING_DISABLED_HIL_LINK);
+    }
+#endif
 
     if (ARMING_FLAG(ARMED)) {
         LED0_ON;
@@ -389,8 +403,8 @@ if (crashFlipModeActive) {
             (getArmingDisableFlags() & ARMING_DISABLED_BOOT_GRACE_TIME)
             && (millis() >= systemConfig()->powerOnArmingGraceTime * 1000);
 
-#ifdef USE_DSHOT
-        // With DSHOT, we also require DSHOT to be ready
+#if defined(USE_DSHOT) && !defined(FPVSIM_HIL)
+        // Physical ESCs need their detection delay; HIL owns no motor pins.
         graceTimeElapsed = graceTimeElapsed && (!isMotorProtocolDshot() || dshotStreamingCommandsAreEnabled());
 #endif
 
@@ -1590,6 +1604,9 @@ FAST_CODE void taskFiltering(timeUs_t currentTimeUs)
     updateDshotTelemetry();  // decode and update Dshot telemetry
 #endif
     gyroFiltering(currentTimeUs);
+#ifdef FPVSIM_HIL
+    hilGyroFiltered();
+#endif
 }
 
 // Function for loop trigger

@@ -25,6 +25,9 @@
 #include <stdlib.h>
 
 #include "platform.h"
+#ifdef FPVSIM_HIL
+#include "io/fpvsim_hil.h"
+#endif
 
 #include "build/debug.h"
 
@@ -441,6 +444,10 @@ FAST_CODE void gyroUpdate(void)
         gyro.gyroADC[Y] = adcSum[Y] / active;
         gyro.gyroADC[Z] = adcSum[Z] / active;
     }
+
+#ifdef FPVSIM_HIL
+    hilReadGyro(gyro.gyroADC);
+#endif
 
     if (gyro.downsampleFilterEnabled) {
         // using gyro lowpass 2 filter for downsampling

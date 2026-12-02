@@ -247,7 +247,7 @@ static void taskUpdateRxMain(timeUs_t currentTimeUs)
         updateRcCommands();
         updateArmingStatus();
 
-#ifdef USE_USB_CDC_HID
+#if defined(USE_USB_CDC_HID) && !defined(FPVSIM_HIL)
         if (!ARMING_FLAG(ARMED)) {
             sendRcDataToHid();
         }

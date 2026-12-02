@@ -23,6 +23,9 @@
 #include <float.h>
 
 #include "platform.h"
+#ifdef FPVSIM_HIL
+#include "io/fpvsim_hil.h"
+#endif
 
 #include "build/debug.h"
 
@@ -97,7 +100,11 @@ float getMotorMixRange(void)
 
 void writeMotors(void)
 {
+#ifdef FPVSIM_HIL
+    hilCaptureMotors(motor, getMotorCount());
+#else
     motorWriteAll(motor);
+#endif
 }
 
 static void writeAllMotors(int16_t mc)
