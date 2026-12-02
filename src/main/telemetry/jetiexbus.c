@@ -295,7 +295,7 @@ void initJetiExBusTelemetry(void)
     enableGpsTelemetry(featureIsEnabled(FEATURE_GPS));
 
         // Enable RPM telemetry when ESC telemetry is available
-    #if defined(USE_DSHOT) || defined(USE_ESC_SENSOR)
+    #ifdef USE_ESC_SENSOR
         if (featureIsEnabled(FEATURE_ESC_SENSOR)) {
             bitArraySet(&exSensorEnabled, EX_RPM);
         }
@@ -442,7 +442,7 @@ static int32_t getSensorValue(uint8_t sensor)
         return 0;
     break;
 
-#if defined(USE_DSHOT) || defined(USE_ESC_SENSOR)
+#ifdef USE_ESC_SENSOR
     case EX_RPM: {
         // Average RPM across all motors with valid ESC telemetry; units: rpm/10 to fit in 22b range
         int32_t rpmSum10 = 0;
@@ -461,7 +461,7 @@ static int32_t getSensorValue(uint8_t sensor)
 
         return lrintf(erpmToRpm((uint32_t)rpmSum10) / 10.0f / validCount);
     }
-#endif // end of USE_DSHOT || USE_ESC_SENSOR
+#endif // USE_ESC_SENSOR
 
     case EX_DEBUG0: return debug[0];
     case EX_DEBUG1: return debug[1];
